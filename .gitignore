@@ -1,0 +1,14 @@
+# Dependencies
+node_modules
+
+# Environment variables
+.env
+
+# Build output
+dist
+
+# Prisma generated client
+/generated/prisma
+
+# Claude Code local settings
+.claude

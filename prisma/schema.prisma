@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ──────────────────────────────────────────────────────────────────
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum PlanInterval {
+  MONTHLY
+  YEARLY
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+  PAUSED
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+// ─── Models ─────────────────────────────────────────────────────────────────
+
+model User {
+  id              String         @id @default(cuid())
+  email           String         @unique
+  passwordHash    String
+  firstName       String?
+  lastName        String?
+  avatarUrl       String?
+  status          UserStatus     @default(PENDING_VERIFICATION)
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  refreshTokens   RefreshToken[]
+  memberships     TenantMember[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([email])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@map("refresh_tokens")
+}
+
+model Tenant {
+  id                   String         @id @default(cuid())
+  name                 String
+  slug                 String         @unique
+  logoUrl              String?
+  status               TenantStatus   @default(ACTIVE)
+  members              TenantMember[]
+  subscription         Subscription?
+  invoices             Invoice[]
+  paystackCustomerCode String?        @unique
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  @@index([slug])
+  @@map("tenants")
+}
+
+model TenantMember {
+  id       String     @id @default(cuid())
+  tenantId String
+  userId   String
+  role     MemberRole @default(MEMBER)
+  joinedAt DateTime   @default(now())
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("tenant_members")
+}
+
+model Plan {
+  id                      String         @id @default(cuid())
+  name                    String
+  description             String?
+  isActive                Boolean        @default(true)
+  monthlyPrice            Decimal        @db.Decimal(10, 2)
+  yearlyPrice             Decimal        @db.Decimal(10, 2)
+  currency                String         @default("NGN")
+  features                Json
+  paystackMonthlyPlanCode String?        @unique
+  paystackYearlyPlanCode  String?        @unique
+  subscriptions           Subscription[]
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+
+  @@index([isActive])
+  @@map("plans")
+}
+
+model Subscription {
+  id                       String             @id @default(cuid())
+  tenantId                 String             @unique
+  planId                   String
+  status                   SubscriptionStatus @default(TRIALING)
+  interval                 PlanInterval       @default(MONTHLY)
+  trialEndsAt              DateTime?
+  currentPeriodStart       DateTime
+  currentPeriodEnd         DateTime
+  cancelledAt              DateTime?
+  endedAt                  DateTime?
+  paystackSubscriptionCode String?            @unique
+  paystackEmailToken       String?
+  tenant                   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan                     Plan               @relation(fields: [planId], references: [id])
+  invoices                 Invoice[]
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+
+  @@index([tenantId])
+  @@index([planId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model Invoice {
+  id                 String        @id @default(cuid())
+  tenantId           String
+  subscriptionId     String?
+  amount             Decimal       @db.Decimal(10, 2)
+  currency           String        @default("NGN")
+  status             InvoiceStatus @default(PENDING)
+  paystackReference  String        @unique
+  paystackAccessCode String?
+  paidAt             DateTime?
+  dueAt              DateTime?
+  tenant             Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription       Subscription? @relation(fields: [subscriptionId], references: [id])
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([paystackReference])
+  @@map("invoices")
+}
