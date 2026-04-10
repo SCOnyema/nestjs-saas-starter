@@ -1,24 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
-const SAFE_USER_SELECT = {
-  id: true,
-  email: true,
-  firstName: true,
-  lastName: true,
-  avatarUrl: true,
-  status: true,
-  createdAt: true,
-} as const;
-
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
   async findById(id: string) {
-    return this.prisma.user.findUnique({ where: { id } });
+    return this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        avatarUrl: true,
+        status: true,
+        createdAt: true,
+      },
+    });
   }
 
+  // Returns passwordHash intentionally — used only for bcrypt comparison in AuthService.login()
   async findByEmail(email: string) {
     return this.prisma.user.findUnique({ where: { email } });
   }
@@ -26,7 +28,15 @@ export class UsersService {
   async getProfile(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
-      select: SAFE_USER_SELECT,
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        avatarUrl: true,
+        status: true,
+        createdAt: true,
+      },
     });
   }
 
@@ -37,7 +47,15 @@ export class UsersService {
     return this.prisma.user.update({
       where: { id },
       data: dto,
-      select: SAFE_USER_SELECT,
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        avatarUrl: true,
+        status: true,
+        createdAt: true,
+      },
     });
   }
 }

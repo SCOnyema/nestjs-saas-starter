@@ -36,11 +36,12 @@ async function main() {
 
   let plansUpserted = 0;
   for (const plan of planDefs) {
-    await (prisma.plan as any).upsert({
-      where: { name: plan.name },
-      update: plan,
-      create: plan,
-    });
+    const existing = await prisma.plan.findFirst({ where: { name: plan.name } });
+    if (existing) {
+      await prisma.plan.update({ where: { id: existing.id }, data: plan });
+    } else {
+      await prisma.plan.create({ data: plan });
+    }
     plansUpserted++;
   }
 

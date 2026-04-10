@@ -75,7 +75,7 @@ export class BillingService {
     await this.prisma.invoice.create({
       data: {
         tenantId: params.tenantId,
-        amount: plan.monthlyPrice,
+        amount: params.interval === PlanInterval.YEARLY ? plan.yearlyPrice : plan.monthlyPrice,
         currency: plan.currency,
         status: InvoiceStatus.PENDING,
         paystackReference: reference,
